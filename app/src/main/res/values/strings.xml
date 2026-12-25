@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RemoteToggle</string>
+    <string name="accessibility_service_label">RemoteToggle Quick Settings Helper</string>
+    <string name="accessibility_service_description">Allows RemoteToggle to expand the Quick Settings shade and tap Wi-Fi, Mobile Data, Hotspot, or Airplane Mode tiles when requested by your paired Controller phone.</string>
+    <string name="notification_channel_name">RemoteToggle Background Listener</string>
+    <string name="notification_channel_description">Keeps the target phone connected to Firebase Realtime Database so it can receive remote setting commands.</string>
+</resources>

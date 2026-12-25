@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="amoled_black">#000000</color>
+    <color name="emerald_primary">#00E5A0</color>
+    <color name="emerald_container">#003824</color>
+</resources>
