@@ -1,14 +1,14 @@
 {
   "project_info": {
-    "project_number": "000000000000",
-    "firebase_url": "https://your-project-id-default-rtdb.firebaseio.com",
-    "project_id": "your-project-id",
-    "storage_bucket": "your-project-id.appspot.com"
+    "project_number": "960010891909",
+    "firebase_url": "https://remote-toggle-88daf-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "remote-toggle-88daf",
+    "storage_bucket": "remote-toggle-88daf.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+        "mobilesdk_app_id": "1:960010891909:android:8d1d102ebe659166cfefec",
         "android_client_info": {
           "package_name": "com.remotetoggle.app"
         }
@@ -16,7 +16,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyPLACEHOLDER_REPLACE_WITH_YOUR_FIREBASE_KEY"
+          "current_key": "AIzaSyDt3ibULypenSuxVQj7KwfqBZGVkf52htc"
         }
       ],
       "services": {
