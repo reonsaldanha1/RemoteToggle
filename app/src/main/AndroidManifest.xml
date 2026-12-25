@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
 
+    <!-- Optional: Wi-Fi SSID & cellular diagnostics -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+
     <!-- Bluetooth state & toggle -->
     <uses-permission
         android:name="android.permission.BLUETOOTH"
@@ -23,6 +28,7 @@
     <!-- Volume, Ringer & Do Not Disturb -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Brightness & System Settings -->
     <uses-permission
@@ -32,13 +38,27 @@
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- Target Mode background persistence -->
+    <!-- Target Mode background persistence & full-screen alert note -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
+    <!-- Flashlight (no CAMERA permission required for CameraManager.setTorchMode) -->
+    <uses-feature
+        android:name="android.hardware.camera.flash"
+        android:required="false" />
+
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.google.android.youtube" />
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+    </queries>
 
     <application
         android:name=".RemoteToggleApp"
@@ -63,6 +83,17 @@
             </intent-filter>
         </activity>
 
+        <!-- High-contrast full-screen popup note activity (single OK button) -->
+        <activity
+            android:name=".ui.PopupNoteActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showOnLockScreen="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.RemoteToggle"
+            android:turnScreenOn="true" />
+
         <!-- Persistent Foreground Service for Target Mode -->
         <service
             android:name=".service.TargetKeepAliveService"
@@ -74,7 +105,7 @@
                 android:value="Remote device settings assistance listener over Firebase Realtime Database for an authorized paired controller." />
         </service>
 
-        <!-- Accessibility Service fallback for Quick Settings tiles (Android 10-15) -->
+        <!-- Accessibility Service fallback for Quick Settings tiles & lock screen -->
         <service
             android:name=".service.QuickSettingsAccessibilityService"
             android:exported="false"

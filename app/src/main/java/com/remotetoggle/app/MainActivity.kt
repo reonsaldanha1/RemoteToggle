@@ -34,6 +34,7 @@ import com.remotetoggle.app.data.local.AppPreferences
 import com.remotetoggle.app.data.model.AppRole
 import com.remotetoggle.app.service.TargetKeepAliveService
 import com.remotetoggle.app.system.PermissionHelper
+import com.remotetoggle.app.system.RingtoneAlarmManager
 import com.remotetoggle.app.ui.screens.ControllerDashboardScreen
 import com.remotetoggle.app.ui.screens.RoleSelectorScreen
 import com.remotetoggle.app.ui.screens.TargetModeScreen
@@ -147,6 +148,7 @@ private fun RemoteToggleRoot(app: RemoteToggleApp) {
 
         AppRole.TARGET -> {
             var checklist by remember { mutableStateOf(PermissionHelper.getChecklistState(context)) }
+            val isRinging by RingtoneAlarmManager.isRinging.collectAsState()
             val lifecycleOwner = LocalLifecycleOwner.current
 
             LaunchedEffect(Unit) {
@@ -169,7 +171,9 @@ private fun RemoteToggleRoot(app: RemoteToggleApp) {
                 pin = prefs.targetPin,
                 isConnected = isConnected,
                 isFirebaseConfigured = isFirebaseConfigured,
+                isEmergencyRinging = isRinging,
                 checklist = checklist,
+                onStopRinging = { RingtoneAlarmManager.stopRinging(context) },
                 onRequestNotificationPermission = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         !PermissionHelper.isNotificationPermissionGranted(context)

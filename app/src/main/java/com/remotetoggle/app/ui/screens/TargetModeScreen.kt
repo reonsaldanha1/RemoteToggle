@@ -25,8 +25,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -54,7 +58,9 @@ fun TargetModeScreen(
     pin: String,
     isConnected: Boolean,
     isFirebaseConfigured: Boolean,
+    isEmergencyRinging: Boolean,
     checklist: PermissionChecklistState,
+    onStopRinging: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenBatteryOptimization: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
@@ -115,6 +121,33 @@ fun TargetModeScreen(
                 }
             }
             SwitchRoleButton(onClick = onSwitchRole)
+        }
+
+        // Stop Ringing Alert Banner
+        if (isEmergencyRinging) {
+            Button(
+                onClick = onStopRinging,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AmoledColors.Error,
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.NotificationsOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(
+                    text = "Stop Ringing",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         if (!isFirebaseConfigured) {
@@ -186,7 +219,7 @@ fun TargetModeScreen(
                 label = "Notification Permission",
                 granted = checklist.notificationGranted,
                 grantedText = "Granted",
-                missingText = "Required",
+                missingText = "Grant",
                 onClick = onRequestNotificationPermission
             )
             ChecklistDivider()
@@ -194,7 +227,7 @@ fun TargetModeScreen(
                 label = "Battery Optimization Exempt",
                 granted = checklist.batteryOptimizationExempt,
                 grantedText = "Exempt",
-                missingText = "Required",
+                missingText = "Allow",
                 onClick = onOpenBatteryOptimization
             )
             ChecklistDivider()
@@ -202,23 +235,15 @@ fun TargetModeScreen(
                 label = "Accessibility Service",
                 granted = checklist.accessibilityEnabled,
                 grantedText = "Active",
-                missingText = "Required",
+                missingText = "Enable",
                 onClick = onOpenAccessibilitySettings
             )
             ChecklistDivider()
             ChecklistRow(
-                label = "WRITE_SECURE_SETTINGS",
-                granted = checklist.writeSecureSettingsGranted,
-                grantedText = "Granted",
-                missingText = "Required",
-                onClick = { copyToClipboard(context, adbCommand) }
-            )
-            ChecklistDivider()
-            ChecklistRow(
-                label = "Modify System Settings",
+                label = "WRITE_SETTINGS (Display)",
                 granted = checklist.writeSettingsGranted,
                 grantedText = "Granted",
-                missingText = "Brightness",
+                missingText = "Grant",
                 onClick = onOpenWriteSettings
             )
             ChecklistDivider()
@@ -226,8 +251,16 @@ fun TargetModeScreen(
                 label = "Do Not Disturb Access",
                 granted = checklist.dndAccessGranted,
                 grantedText = "Granted",
-                missingText = "Max Ring",
+                missingText = "Allow",
                 onClick = onOpenDndSettings
+            )
+            ChecklistDivider()
+            ChecklistRow(
+                label = "WRITE_SECURE_SETTINGS",
+                granted = checklist.writeSecureSettingsGranted,
+                grantedText = "Granted",
+                missingText = "Copy ADB",
+                onClick = { copyToClipboard(context, adbCommand) }
             )
         }
 
@@ -292,7 +325,7 @@ private fun CredentialBox(
     modifier: Modifier = Modifier,
     label: String,
     value: String,
-    valueColor: androidx.compose.ui.graphics.Color
+    valueColor: Color
 ) {
     Column(
         modifier = modifier

@@ -1,7 +1,9 @@
 package com.remotetoggle.app.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -17,7 +19,10 @@ enum class QsTileTarget(val labels: List<String>) {
     MOBILE_DATA(listOf("mobile data", "cellular data", "data", "internet")),
     HOTSPOT(listOf("hotspot", "mobile hotspot", "wi-fi hotspot", "tethering")),
     BLUETOOTH(listOf("bluetooth")),
-    AIRPLANE_MODE(listOf("airplane mode", "flight mode", "aeroplane mode"))
+    AIRPLANE_MODE(listOf("airplane mode", "flight mode", "aeroplane mode")),
+    LOCATION(listOf("location", "gps")),
+    AUTO_ROTATE(listOf("auto-rotate", "auto rotate", "rotation")),
+    DARK_MODE(listOf("dark theme", "dark mode", "night mode"))
 }
 
 class QuickSettingsAccessibilityService : AccessibilityService() {
@@ -47,9 +52,44 @@ class QuickSettingsAccessibilityService : AccessibilityService() {
         _isRunning.value = false
     }
 
+    fun lockScreen(): Result<String> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val ok = performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+            if (ok) Result.success("Screen locked")
+            else Result.failure(IllegalStateException("GLOBAL_ACTION_LOCK_SCREEN failed"))
+        } else {
+            Result.failure(IllegalStateException("Lock screen requires Android 9+"))
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private suspend fun wakeScreenIfNeeded() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            if (!pm.isInteractive) {
+                val wakeLock = pm.newWakeLock(
+                    PowerManager.FULL_WAKE_LOCK or
+                        PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                        PowerManager.ON_AFTER_RELEASE,
+                    "RemoteToggle:ScreenWake"
+                )
+                wakeLock.acquire(5_000L)
+                delay(400)
+                if (wakeLock.isHeld) {
+                    wakeLock.release()
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "WakeLock failed: ${t.message}")
+        }
+    }
+
     suspend fun toggleTile(target: QsTileTarget, desiredOn: Boolean?): Result<String> {
         return actionMutex.withLock {
             try {
+                // Automatically wake the screen so Quick Settings tiles work even when screen is off
+                wakeScreenIfNeeded()
+
                 val expanded = performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
                 if (!expanded) {
                     return@withLock Result.failure(IllegalStateException("Could not expand Quick Settings"))
@@ -204,11 +244,18 @@ class QuickSettingsAccessibilityService : AccessibilityService() {
     }
 
     private fun isNodeCurrentlyOn(node: AccessibilityNodeInfo): Boolean? {
-        if (node.isCheckable) return node.isChecked
         val desc = combinedText(node)
         return when {
             desc.contains(" off") || desc.endsWith("off") || desc.contains("inactive") || desc.contains("disabled") -> false
             desc.contains(" on") || desc.endsWith("on") || desc.contains("connected") || desc.contains("active") -> true
+            node.isCheckable -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                    node.checked == AccessibilityNodeInfo.CHECKED_STATE_TRUE
+                } else {
+                    @Suppress("DEPRECATION")
+                    node.isChecked
+                }
+            }
             else -> null
         }
     }

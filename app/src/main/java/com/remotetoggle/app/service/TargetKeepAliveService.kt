@@ -18,6 +18,7 @@ import com.remotetoggle.app.R
 import com.remotetoggle.app.RemoteToggleApp
 import com.remotetoggle.app.data.model.CommandStatus
 import com.remotetoggle.app.data.model.RemoteCommand
+import com.remotetoggle.app.system.RingtoneAlarmManager
 import com.remotetoggle.app.system.SettingsExecutor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,15 +44,39 @@ class TargetKeepAliveService : Service() {
         super.onCreate()
         executor = SettingsExecutor(this)
         createNotificationChannel()
+        RingtoneAlarmManager.setStateListener { ringing ->
+            val label = if (ringing) {
+                "Emergency Ring Active — Tap Stop Ringing"
+            } else {
+                "Connected & Listening · ID: $activeDeviceId"
+            }
+            updateNotification(label, showStopRinging = ringing)
+            if (activeDeviceId.isNotBlank()) {
+                val app = application as RemoteToggleApp
+                serviceScope.launch {
+                    val status = SettingsExecutor.collectDeviceStatus(
+                        this@TargetKeepAliveService,
+                        online = true
+                    )
+                    app.firebaseRepository.publishStatus(activeDeviceId, status)
+                }
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopGracefully()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopGracefully()
+                return START_NOT_STICKY
+            }
+            ACTION_STOP_RINGING -> {
+                RingtoneAlarmManager.stopRinging(this)
+                return START_STICKY
+            }
         }
 
-        startForegroundCompat(buildNotification("Starting remote listener..."))
+        startForegroundCompat(buildNotification("Starting remote listener...", showStopRinging = false))
         startListening()
         return START_STICKY
     }
@@ -67,11 +92,14 @@ class TargetKeepAliveService : Service() {
             activeDeviceId = creds.deviceId
 
             if (!app.firebaseRepository.isConfigured) {
-                updateNotification("Waiting for Firebase config (google-services.json)")
+                updateNotification("Waiting for Firebase config (google-services.json)", showStopRinging = false)
                 return@launch
             }
 
-            updateNotification("Connected & Listening · ID: ${creds.deviceId}")
+            updateNotification(
+                "Connected & Listening · ID: ${creds.deviceId}",
+                showStopRinging = RingtoneAlarmManager.isRinging.value
+            )
 
             removePresence?.invoke()
             removePresence = app.firebaseRepository.attachPresence(creds.deviceId) {
@@ -141,6 +169,7 @@ class TargetKeepAliveService : Service() {
     private fun stopGracefully() {
         val app = application as RemoteToggleApp
         val idToMark = activeDeviceId
+        RingtoneAlarmManager.stopRinging(this)
         heartbeatJob?.cancel()
         removeCommandListener?.invoke()
         removePresence?.invoke()
@@ -155,6 +184,8 @@ class TargetKeepAliveService : Service() {
     }
 
     override fun onDestroy() {
+        RingtoneAlarmManager.setStateListener(null)
+        RingtoneAlarmManager.stopRinging(this)
         heartbeatJob?.cancel()
         removeCommandListener?.invoke()
         removePresence?.invoke()
@@ -174,12 +205,12 @@ class TargetKeepAliveService : Service() {
         }
     }
 
-    private fun updateNotification(contentText: String) {
+    private fun updateNotification(contentText: String, showStopRinging: Boolean) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, buildNotification(contentText))
+        nm.notify(NOTIFICATION_ID, buildNotification(contentText, showStopRinging))
     }
 
-    private fun buildNotification(contentText: String): Notification {
+    private fun buildNotification(contentText: String, showStopRinging: Boolean): Notification {
         val openIntent = Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
             this,
@@ -188,15 +219,33 @@ class TargetKeepAliveService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("RemoteToggle Target Mode")
             .setContentText(contentText)
             .setSmallIcon(android.R.drawable.ic_menu_manage)
             .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(if (showStopRinging) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(pendingIntent)
-            .build()
+
+        if (showStopRinging) {
+            val stopIntent = Intent(this, TargetKeepAliveService::class.java).apply {
+                action = ACTION_STOP_RINGING
+            }
+            val stopPendingIntent = PendingIntent.getService(
+                this,
+                1,
+                stopIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            builder.addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                "Stop Ringing",
+                stopPendingIntent
+            )
+        }
+
+        return builder.build()
     }
 
     private fun createNotificationChannel() {
@@ -220,6 +269,7 @@ class TargetKeepAliveService : Service() {
 
         const val ACTION_START = "com.remotetoggle.app.action.START_TARGET"
         const val ACTION_STOP = "com.remotetoggle.app.action.STOP_TARGET"
+        const val ACTION_STOP_RINGING = "com.remotetoggle.app.action.STOP_RINGING"
 
         fun start(context: Context) {
             val intent = Intent(context, TargetKeepAliveService::class.java).apply {
