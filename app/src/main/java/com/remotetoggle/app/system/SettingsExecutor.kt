@@ -228,11 +228,30 @@ class SettingsExecutor(private val context: Context) {
     private fun setStreamVolume(streamType: Int, percent: Int, label: String): ExecutionResult {
         return try {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val clamped = percent.coerceIn(0, 100)
-            val maxVol = am.getStreamMaxVolume(streamType).coerceAtLeast(1)
-            val targetVol = (clamped / 100f * maxVol).roundToInt().coerceIn(0, maxVol)
-            am.setStreamVolume(streamType, targetVol, 0)
-            ExecutionResult(true, "$label volume set to $clamped%")
+
+            // If raising Ring volume while in Vibrate/Silent/DND, switch to Normal mode first
+            if (streamType == AudioManager.STREAM_RING && clamped > 0) {
+                if (nm.isNotificationPolicyAccessGranted &&
+                    nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+                ) {
+                    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                }
+                if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
+                    runCatching { am.ringerMode = AudioManager.RINGER_MODE_NORMAL }
+                }
+            }
+
+            val minVol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                runCatching { am.getStreamMinVolume(streamType) }.getOrDefault(0)
+            } else 0
+            val maxVol = am.getStreamMaxVolume(streamType).coerceAtLeast(minVol + 1)
+            val targetVol = (minVol + (clamped / 100f * (maxVol - minVol))).roundToInt()
+                .coerceIn(minVol, maxVol)
+            am.setStreamVolume(streamType, targetVol, AudioManager.FLAG_SHOW_UI)
+            val actualPct = ((targetVol - minVol) * 100f / (maxVol - minVol)).roundToInt().coerceIn(0, 100)
+            ExecutionResult(true, "$label volume set to $actualPct%")
         } catch (_: SecurityException) {
             ExecutionResult(false, "DND Access Required")
         } catch (t: Throwable) {
@@ -537,9 +556,12 @@ class SettingsExecutor(private val context: Context) {
             }
 
             fun volPercent(stream: Int): Int {
-                val max = am?.getStreamMaxVolume(stream)?.coerceAtLeast(1) ?: 1
-                val cur = am?.getStreamVolume(stream) ?: 0
-                return (cur * 100f / max).roundToInt().coerceIn(0, 100)
+                val min = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    runCatching { am?.getStreamMinVolume(stream) ?: 0 }.getOrDefault(0)
+                } else 0
+                val max = (am?.getStreamMaxVolume(stream) ?: 1).coerceAtLeast(min + 1)
+                val cur = (am?.getStreamVolume(stream) ?: min).coerceIn(min, max)
+                return ((cur - min) * 100f / (max - min)).roundToInt().coerceIn(0, 100)
             }
 
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager

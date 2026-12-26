@@ -117,14 +117,33 @@ fun ControllerDashboardScreen(
     var alarmSlider by remember { mutableFloatStateOf(status.alarmVolumePercent.toFloat()) }
     var brightnessSlider by remember { mutableFloatStateOf(status.brightnessPercent.toFloat()) }
 
+    var draggingRing by remember { mutableStateOf(false) }
+    var draggingMedia by remember { mutableStateOf(false) }
+    var draggingCall by remember { mutableStateOf(false) }
+    var draggingAlarm by remember { mutableStateOf(false) }
+    var draggingBrightness by remember { mutableStateOf(false) }
+
+    var isRingingOptimistic by remember { mutableStateOf(status.isEmergencyRinging) }
+    LaunchedEffect(status.isEmergencyRinging) { isRingingOptimistic = status.isEmergencyRinging }
+
     var ttsInput by remember { mutableStateOf("") }
     var noteInput by remember { mutableStateOf("") }
 
-    LaunchedEffect(status.ringVolumePercent) { ringSlider = status.ringVolumePercent.toFloat() }
-    LaunchedEffect(status.mediaVolumePercent) { mediaSlider = status.mediaVolumePercent.toFloat() }
-    LaunchedEffect(status.callVolumePercent) { callSlider = status.callVolumePercent.toFloat() }
-    LaunchedEffect(status.alarmVolumePercent) { alarmSlider = status.alarmVolumePercent.toFloat() }
-    LaunchedEffect(status.brightnessPercent) { brightnessSlider = status.brightnessPercent.toFloat() }
+    LaunchedEffect(status.ringVolumePercent, draggingRing) {
+        if (!draggingRing) ringSlider = status.ringVolumePercent.toFloat()
+    }
+    LaunchedEffect(status.mediaVolumePercent, draggingMedia) {
+        if (!draggingMedia) mediaSlider = status.mediaVolumePercent.toFloat()
+    }
+    LaunchedEffect(status.callVolumePercent, draggingCall) {
+        if (!draggingCall) callSlider = status.callVolumePercent.toFloat()
+    }
+    LaunchedEffect(status.alarmVolumePercent, draggingAlarm) {
+        if (!draggingAlarm) alarmSlider = status.alarmVolumePercent.toFloat()
+    }
+    LaunchedEffect(status.brightnessPercent, draggingBrightness) {
+        if (!draggingBrightness) brightnessSlider = status.brightnessPercent.toFloat()
+    }
 
     Column(
         modifier = Modifier
@@ -203,58 +222,51 @@ fun ControllerDashboardScreen(
             }
         }
 
-        // Emergency Ring / Find Phone Button
-        if (status.isEmergencyRinging) {
+        // Emergency Ring / Find Phone — always provides both Ring and Stop Ringing actions
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Button(
-                onClick = { onSendCommand(CommandAction.STOP_RINGING, "true") },
+                onClick = {
+                    isRingingOptimistic = true
+                    onSendCommand(CommandAction.EMERGENCY_RING, "true")
+                },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
+                    .weight(1f)
+                    .height(50.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = AmoledColors.Error,
-                    contentColor = Color.White
+                    containerColor = if (isRingingOptimistic) AmoledColors.WarningContainer else AmoledColors.Warning,
+                    contentColor = if (isRingingOptimistic) AmoledColors.Warning else Color(0xFF1A1100)
                 )
             ) {
-                Icon(Icons.Rounded.NotificationsOff, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.size(8.dp))
-                Text("Stop Ringing (Find Phone Active)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.size(6.dp))
+                Text(
+                    if (isRingingOptimistic) "Ringing..." else "Ring Phone",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    maxLines = 1
+                )
             }
-        } else {
-            AmoledCard(
-                modifier = Modifier.fillMaxWidth(),
-                borderColor = AmoledColors.Warning.copy(alpha = 0.45f),
-                onClick = { onSendCommand(CommandAction.EMERGENCY_RING, "true") }
+            Button(
+                onClick = {
+                    isRingingOptimistic = false
+                    onSendCommand(CommandAction.STOP_RINGING, "true")
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isRingingOptimistic) AmoledColors.Error else AmoledColors.ErrorContainer,
+                    contentColor = if (isRingingOptimistic) Color.White else AmoledColors.OnErrorContainer
+                )
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(AmoledColors.WarningContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NotificationsActive,
-                            contentDescription = null,
-                            tint = AmoledColors.Warning,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Emergency Ring / Find Phone", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Plays ringtone at 100% even on Silent / Vibrate",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontSize = 12.sp
-                        )
-                    }
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = AmoledColors.OnSurfaceVariant)
-                }
+                Icon(Icons.Rounded.NotificationsOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.size(6.dp))
+                Text("Stop Ringing", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
             }
         }
 
@@ -375,29 +387,45 @@ fun ControllerDashboardScreen(
                 icon = Icons.Rounded.RingVolume,
                 label = "Ring Volume",
                 value = ringSlider,
-                onValueChange = { ringSlider = it },
-                onCommit = { onSendCommand(CommandAction.RING_VOLUME, ringSlider.roundToInt().toString()) }
+                onValueChange = { draggingRing = true; ringSlider = it },
+                onCommit = { target ->
+                    draggingRing = false
+                    ringSlider = target
+                    onSendCommand(CommandAction.RING_VOLUME, target.roundToInt().toString())
+                }
             )
             VolumeSliderRow(
                 icon = Icons.Rounded.MusicNote,
                 label = "Media Volume",
                 value = mediaSlider,
-                onValueChange = { mediaSlider = it },
-                onCommit = { onSendCommand(CommandAction.MEDIA_VOLUME, mediaSlider.roundToInt().toString()) }
+                onValueChange = { draggingMedia = true; mediaSlider = it },
+                onCommit = { target ->
+                    draggingMedia = false
+                    mediaSlider = target
+                    onSendCommand(CommandAction.MEDIA_VOLUME, target.roundToInt().toString())
+                }
             )
             VolumeSliderRow(
                 icon = Icons.Rounded.Call,
                 label = "In-Call Volume",
                 value = callSlider,
-                onValueChange = { callSlider = it },
-                onCommit = { onSendCommand(CommandAction.CALL_VOLUME, callSlider.roundToInt().toString()) }
+                onValueChange = { draggingCall = true; callSlider = it },
+                onCommit = { target ->
+                    draggingCall = false
+                    callSlider = target
+                    onSendCommand(CommandAction.CALL_VOLUME, target.roundToInt().toString())
+                }
             )
             VolumeSliderRow(
                 icon = Icons.Rounded.Alarm,
                 label = "Alarm Volume",
                 value = alarmSlider,
-                onValueChange = { alarmSlider = it },
-                onCommit = { onSendCommand(CommandAction.ALARM_VOLUME, alarmSlider.roundToInt().toString()) }
+                onValueChange = { draggingAlarm = true; alarmSlider = it },
+                onCommit = { target ->
+                    draggingAlarm = false
+                    alarmSlider = target
+                    onSendCommand(CommandAction.ALARM_VOLUME, target.roundToInt().toString())
+                }
             )
         }
 
@@ -409,8 +437,12 @@ fun ControllerDashboardScreen(
                 label = "Brightness",
                 value = brightnessSlider,
                 valueRange = 5f..100f,
-                onValueChange = { brightnessSlider = it },
-                onCommit = { onSendCommand(CommandAction.BRIGHTNESS, brightnessSlider.roundToInt().toString()) }
+                onValueChange = { draggingBrightness = true; brightnessSlider = it },
+                onCommit = { target ->
+                    draggingBrightness = false
+                    brightnessSlider = target
+                    onSendCommand(CommandAction.BRIGHTNESS, target.roundToInt().toString())
+                }
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -680,7 +712,7 @@ private fun VolumeSliderRow(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float> = 0f..100f,
     onValueChange: (Float) -> Unit,
-    onCommit: () -> Unit
+    onCommit: (Float) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -699,16 +731,51 @@ private fun VolumeSliderRow(
                 fontSize = 12.sp
             )
         }
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            onValueChangeFinished = onCommit,
-            valueRange = valueRange,
-            colors = SliderDefaults.colors(
-                thumbColor = AmoledColors.Primary,
-                activeTrackColor = AmoledColors.Primary,
-                inactiveTrackColor = AmoledColors.SurfaceContainerHigh
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            StepButton(text = "−") {
+                val next = (value - 10f).coerceIn(valueRange.start, valueRange.endInclusive)
+                onCommit(next)
+            }
+            Slider(
+                value = value,
+                onValueChange = onValueChange,
+                onValueChangeFinished = { onCommit(value) },
+                valueRange = valueRange,
+                modifier = Modifier.weight(1f),
+                colors = SliderDefaults.colors(
+                    thumbColor = AmoledColors.Primary,
+                    activeTrackColor = AmoledColors.Primary,
+                    inactiveTrackColor = AmoledColors.SurfaceContainerHigh
+                )
             )
+            StepButton(text = "+") {
+                val next = (value + 10f).coerceIn(valueRange.start, valueRange.endInclusive)
+                onCommit(next)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepButton(text: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(AmoledColors.SurfaceContainerHigh)
+            .border(1.dp, AmoledColors.OutlineVariant, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = AmoledColors.Primary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold
         )
     }
 }

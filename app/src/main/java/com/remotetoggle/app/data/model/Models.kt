@@ -1,6 +1,7 @@
 package com.remotetoggle.app.data.model
 
 import com.google.firebase.database.IgnoreExtraProperties
+import com.google.firebase.database.PropertyName
 
 enum class AppRole(val key: String) {
     UNSET("UNSET"),
@@ -110,7 +111,9 @@ data class DeviceStatus(
     val online: Boolean = false,
     val deviceName: String = "Target Phone",
     val batteryPercent: Int = 0,
-    val isCharging: Boolean = false,
+    @get:PropertyName("isCharging")
+    @set:PropertyName("isCharging")
+    var isCharging: Boolean = false,
     val wifiEnabled: Boolean = false,
     val wifiSsid: String = "",
     val mobileDataEnabled: Boolean = false,
@@ -128,7 +131,9 @@ data class DeviceStatus(
     val callVolumePercent: Int = 70,
     val alarmVolumePercent: Int = 80,
     val dndEnabled: Boolean = false,
-    val isEmergencyRinging: Boolean = false,
+    @get:PropertyName("isEmergencyRinging")
+    @set:PropertyName("isEmergencyRinging")
+    var isEmergencyRinging: Boolean = false,
     // Display & Readability
     val brightnessPercent: Int = 50,
     val autoBrightnessEnabled: Boolean = false,
